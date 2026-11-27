@@ -127,6 +127,30 @@ docker compose -f docker-compose.yml -f docker-compose.homeserver.yml config --n
 > `ANTHROPIC_API_KEY`, DB passwords, etc. are all interpolated into it. Treat it like
 > `.env`: never commit it, never paste it anywhere public.
 
+## Publishing apps
+
+Agents can publish static HTML apps that are then served over TLS on the LAN at `https://<name>.<CADDY_DOMAIN>`. Only the
+[home-server overlay](#home-server-deployment) serves them.
+
+- Caddy serves `/srv/apps/<name>/` (`APPS_DIR`) for every `<name>.<CADDY_DOMAIN>` host, using a
+  single wildcard cert. The existing `_acme-challenge` CNAME delegation covers it, so there is
+  no per-app DNS or cert work. Publishing = writing files; no reload.
+- Upload goes through WebDAV at `publish.<CADDY_DOMAIN>` (basic auth, `APPS_PUBLISH_*`).
+- One-time DNS: `*.<CADDY_DOMAIN>  A  <CADDY_IP>`. If your router blocks private IPs in public
+  DNS answers (DNS-rebind protection, e.g. Fritzbox), allow the domain there.
+- Apps run on their own origin, separate from Open WebUI. They are untrusted generated code;
+  don't set Open WebUI cookies with a parent `Domain`.
+
+```bash
+export PUBLISH_URL=https://publish.ai.example.com PUBLISH_USER=... PUBLISH_PASS=...
+scripts/publish_app.py my-app ./dist     # or a single file, e.g. app.html (keeps its name)
+# -> https://my-app.ai.example.com
+```
+
+Create the hash for `APPS_PUBLISH_HASH` with `docker exec -it caddy caddy hash-password` (store it
+in single quotes in `.env`). After pulling these changes, rebuild Caddy for the WebDAV plugin:
+`docker compose ... build --no-cache caddy`.
+
 ## Features
 
 The following features are pre-configured in `docker-compose.yml` and work out of the box:

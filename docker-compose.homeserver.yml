@@ -14,6 +14,9 @@ services:
     ports: !reset [ ]
     environment:
       - HETZNER_API_TOKEN=${HETZNER_API_TOKEN}
+      # required: empty values would make Caddy reject the whole Caddyfile (incl. the main site)
+      - APPS_PUBLISH_USER=${APPS_PUBLISH_USER:?set APPS_PUBLISH_USER in .env}
+      - APPS_PUBLISH_HASH=${APPS_PUBLISH_HASH:?set APPS_PUBLISH_HASH in .env}
     networks:
       caddy-net:
         ipv4_address: ${CADDY_IP:-192.168.1.200}
@@ -23,13 +26,44 @@ services:
 configs:
   caddyfile:
     content: |
-      ${CADDY_DOMAIN} {
-      	reverse_proxy openwebui:8080
-
+      (hetzner_tls) {
       	tls {
       		dns hetzner {env.HETZNER_API_TOKEN}
       		dns_challenge_override_domain _acme-challenge.${CADDY_ACME_DELEGATION_ZONE}
       		propagation_delay 1m
+      	}
+      }
+
+      ${CADDY_DOMAIN} {
+      	import hetzner_tls
+      	reverse_proxy openwebui:8080
+      }
+
+      # Published apps: https://<name>.${CADDY_DOMAIN} serves /srv/apps/<name>/
+      # (one wildcard cert; {labels.3} requires CADDY_DOMAIN to have exactly 3 labels, e.g. ai.example.com)
+      *.${CADDY_DOMAIN} {
+      	import hetzner_tls
+
+      	# Upload endpoint (WebDAV, basic auth); handled before any app lookup
+      	@publish host publish.${CADDY_DOMAIN}
+      	handle @publish {
+      		route {
+      			basicauth {
+      				{env.APPS_PUBLISH_USER} {env.APPS_PUBLISH_HASH}
+      			}
+      			webdav {
+      				root /srv/apps
+      			}
+      		}
+      	}
+
+      	handle {
+      		header {
+      			X-Content-Type-Options nosniff
+      			Referrer-Policy no-referrer
+      		}
+      		root * /srv/apps/{labels.3}
+      		file_server
       	}
       }
 

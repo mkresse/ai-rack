@@ -105,7 +105,9 @@ services:
       context: .
       dockerfile_inline: |
         FROM caddy:${CADDY_VERSION}-builder AS builder
-        RUN xcaddy build v${CADDY_VERSION} --with github.com/caddy-dns/hetzner/v2@v2.0.1
+        RUN xcaddy build v${CADDY_VERSION} \
+            --with github.com/caddy-dns/hetzner/v2@v2.0.1 \
+            --with github.com/mholt/caddy-webdav
         FROM caddy:${CADDY_VERSION}
         COPY --from=builder /usr/bin/caddy /usr/bin/caddy
     container_name: caddy
@@ -114,6 +116,8 @@ services:
     volumes:
       - caddy_data:/data
       - caddy_config:/config
+      # published apps (home-server overlay); APPS_DIR may be a QNAP bind path
+      - ${APPS_DIR:-apps_data}:/srv/apps
     configs:
       - source: caddyfile
         target: /etc/caddy/Caddyfile
@@ -127,6 +131,7 @@ volumes:
   openwebui_data:
   caddy_data:
   caddy_config:
+  apps_data:
 
 configs:
   caddyfile:
