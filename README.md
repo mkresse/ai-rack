@@ -17,13 +17,18 @@ Compact, self-hosted AI stack for home and small office use. One `docker compose
 ## Architecture
 
 ```
-Browser → Caddy :80/:443 → Open WebUI :3000 → LiteLLM :4000 → Anthropic / OpenAI / …
-            (TLS proxy)         │                   ↓
-                                │              PostgreSQL :4432
-                                │                (litellm db)
+Browser → Caddy :80/:443 → Open WebUI :8080 → LiteLLM :4000 → Anthropic
+            (TLS proxy)         │   │                 │       → Requesty (EU router)
+                                │   │                 │       → fal.ai (images)
+                                │   │                 ↓
+                                │   │          PostgreSQL :5432
+                                │   │            (litellm db)
+                                │   ↓
+                                │  PostgreSQL :5432
+                                │  (owui + vector dbs)
                                 ↓
-                          PostgreSQL :4432          Mistral API
-                         (owui + vector dbs)     (TTS, voice cloning)
+                  External APIs called directly by Open WebUI:
+                  Mistral (TTS), Google via DDGS (web search)
 ```
 
 - **Caddy** — Reverse proxy terminating TLS in front of Open WebUI. Locally it serves `https://localhost:8443` with a self-signed internal-CA cert; on a home server it obtains and renews Let's Encrypt certificates automatically via the DNS-01 challenge (Hetzner DNS). Not strictly required locally (Open WebUI is reachable directly on `:3000`), but included so the same proxy/TLS edge runs in dev as in production
@@ -45,29 +50,23 @@ Browser → Caddy :80/:443 → Open WebUI :3000 → LiteLLM :4000 → Anthropic 
    docker compose up -d
    ```
 
-Open WebUI is available at `http://localhost:3000` (or via Caddy at `https://localhost:8443`). Add models via the LiteLLM admin UI at `http://localhost:4000`.
+Open WebUI is available at `http://localhost:3000` (or via Caddy at `https://localhost:8443`). Add models via the LiteLLM admin UI at `http://localhost:4000/ui`.
+
+### Initial admin setup
+
+LiteLLM is configured with `disable_env_credential_login: true`, which disables logging in to the LiteLLM UI with the master key. Before you can log in, create a real admin user:
+
+1. In `docker-compose.yml`, temporarily set `disable_env_credential_login: false` in the `litellm_config` block and run `docker compose up -d litellm`.
+2. Open `http://localhost:4000/ui` and log in with username `admin` and `LITELLM_MASTER_KEY` as the password.
+3. Go to **Internal Users → Invite User**, enter your email and set the role to **Proxy Admin**. Open the generated invitation link and set a password.
+4. Set `disable_env_credential_login` back to `true` and run `docker compose up -d litellm` again.
+5. Log in with the new admin user from now on. Keep `LITELLM_MASTER_KEY` secret, since it is still used for API access by Open WebUI.
 
 ### Environment variables
 
-All secrets are kept in `.env` (git-ignored). See `.env.example` for the full list:
+All secrets and settings are kept in `.env` (git-ignored). `.env.example` lists every variable the compose files use, with a placeholder describing each one. The `CADDY_*` and `HETZNER_API_TOKEN` entries are only needed for the [home-server overlay](#home-server-deployment).
 
-| Variable | Purpose |
-|---|---|
-| `LITELLM_MASTER_KEY` | Admin API key for LiteLLM (also used by Open WebUI to connect) |
-| `LITELLM_SALT_KEY` | Encryption salt for LiteLLM stored credentials |
-| `POSTGRES_PASS` | Password for the PostgreSQL superuser (`postgres`) |
-| `OWUI_DB_PASS` | Password for the `owui_user` database role |
-| `LITELLM_DB_PASS` | Password for the `litellm_user` database role |
-| `FAL_AI_API_KEY` | fal.ai API key for image generation models |
-| `CADDY_DOMAIN` | Public domain Caddy serves (e.g. `ai.example.com`) |
-| `CADDY_ACME_DELEGATION_ZONE` | DNS zone where the ACME TXT record is written (see [TLS](#tls-via-dns-01-delegation)) |
-| `HETZNER_API_TOKEN` | Hetzner DNS API token used by Caddy for the DNS-01 challenge |
-| `CADDY_IP` | Caddy's LAN IP on the macvlan network (home-server overlay) |
-| `CADDY_MACVLAN_PARENT` | Host NIC the macvlan attaches to, e.g. `eth0` (home-server overlay) |
-| `CADDY_MACVLAN_SUBNET` | LAN subnet, e.g. `192.168.1.0/24` (home-server overlay) |
-| `CADDY_MACVLAN_GATEWAY` | LAN gateway, e.g. `192.168.1.1` (home-server overlay) |
-
-If `.env` is missing, all variables fall back to insecure defaults defined in `docker-compose.yml` — fine for a quick local test, not for anything exposed to a network.
+There are no default values for secrets. If `.env` is missing, `docker compose` fails because `CADDY_VERSION` is required, and any other unset variable is interpolated as an empty string (with a warning), which breaks the services or leaves them without credentials. Always set every variable from `.env.example`.
 
 ## Home-server deployment
 
@@ -141,4 +140,4 @@ The following features are pre-configured in `docker-compose.yml` and work out o
 
 ## User & budget management
 
-User identity flows from Open WebUI to LiteLLM via headers. LiteLLM enforces per-user budgets (default: $10/week). The script `openwebui-tools/litellm_users.py` syncs users between both systems.
+User identity flows from Open WebUI to LiteLLM via headers. LiteLLM enforces per-user budgets (default: $10/week). The Open WebUI tool `openwebui-tools/litellm-user-management.py` (`sync_owui_users_to_litellm`) syncs users between both systems.

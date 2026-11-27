@@ -87,7 +87,7 @@ services:
       POSTGRES_USER: postgres
       POSTGRES_PASSWORD: ${POSTGRES_PASS}
     ports:
-      - "4432:5432"
+      - "127.0.0.1:4432:5432"
     volumes:
       - postgres_data:/var/lib/postgresql/data
     healthcheck:
@@ -110,7 +110,7 @@ services:
         COPY --from=builder /usr/bin/caddy /usr/bin/caddy
     container_name: caddy
     ports:
-      - "8443:8443"
+      - "127.0.0.1:8443:8443"
     volumes:
       - caddy_data:/data
       - caddy_config:/config
@@ -143,7 +143,7 @@ configs:
   litellm_config:
     content: |
       general_settings:
-        # set to false for initial setup 
+        # set to false for initial setup (see README: Initial admin setup)
         disable_env_credential_login: true
         store_prompts_in_spend_logs: true
         user_header_mappings:

@@ -5,6 +5,10 @@
 #   docker compose -f docker-compose.yml -f docker-compose.homeserver.yml config
 
 services:
+  postgres:
+    # Host port is only needed for local testing
+    ports: !reset [ ]
+
   caddy:
     # Reachable on its own macvlan IP at :80/:443 — no need to publish host ports.
     ports: !reset [ ]

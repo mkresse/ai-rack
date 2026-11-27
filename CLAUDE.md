@@ -9,7 +9,7 @@ Docker Compose setup for a self-hosted AI chat stack (Compose project `ai-rack`)
 OWUI forwards user identity to LiteLLM via headers (requires `ENABLE_FORWARD_USER_INFO_HEADERS=true` in OWUI).
 Two simultaneous mappings are configured in `docker-compose.yml` under `user_header_mappings`:
 
-- `X-OpenWebUI-User-Id` → `internal_user` — maps to `LiteLLM_UserTable`. IDs must match between OWUI and LiteLLM; LiteLLM does **not** auto-create internal users from headers, so `litellm_users.py:sync_owui_users_to_litellm` keeps them in sync.
+- `X-OpenWebUI-User-Id` → `internal_user` — maps to `LiteLLM_UserTable`. IDs must match between OWUI and LiteLLM; LiteLLM does **not** auto-create internal users from headers, so `openwebui-tools/litellm-user-management.py:sync_owui_users_to_litellm` keeps them in sync.
 - `X-OpenWebUI-User-Email` → `customer` — maps to `LiteLLM_EndUserTable`. LiteLLM auto-creates end_user records, no sync needed.
 
 The two paths don't conflict — they use separate DB tables and separate spend log fields (`user` vs `end_user`).
