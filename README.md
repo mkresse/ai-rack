@@ -121,7 +121,7 @@ Or render a single, fully-interpolated compose file (handy as a single source to
 into e.g. QNAP Container Station, which needs an all-in-one config):
 
 ```bash
-docker compose -f docker-compose.yml -f docker-compose.homeserver.yml config > docker-compose.rendered.yml
+docker compose -f docker-compose.yml -f docker-compose.homeserver.yml config --no-path-resolution > docker-compose.rendered.yml
 ```
 
 > ⚠️ **The rendered file contains every secret in plaintext** — `HETZNER_API_TOKEN`,
