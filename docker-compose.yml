@@ -100,12 +100,13 @@ services:
         target: /docker-entrypoint-initdb.d/init-databases.sql
 
   caddy:
+    image: ai-rack-caddy:${CADDY_VERSION:?set CADDY_VERSION in .env}
     build:
       context: .
       dockerfile_inline: |
-        FROM caddy:2.11.9-builder AS builder
-        RUN xcaddy build v2.11.9 --with github.com/caddy-dns/hetzner/v2@v2.0.1
-        FROM caddy:2.11.9
+        FROM caddy:${CADDY_VERSION}-builder AS builder
+        RUN xcaddy build v${CADDY_VERSION} --with github.com/caddy-dns/hetzner/v2@v2.0.1
+        FROM caddy:${CADDY_VERSION}
         COPY --from=builder /usr/bin/caddy /usr/bin/caddy
     container_name: caddy
     ports:
