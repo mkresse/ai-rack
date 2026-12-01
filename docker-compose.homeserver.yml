@@ -20,7 +20,10 @@ services:
     networks:
       caddy-net:
         ipv4_address: ${CADDY_IP:-192.168.1.200}
-      default: { }
+      default:
+        # Lets other containers on the default network (openwebui) reach Caddy as publish.<domain>
+        aliases:
+          - publish.${CADDY_DOMAIN}
 
 # Production Caddyfile: replaces the localhost-only one from the base file
 configs:
